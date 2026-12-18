@@ -1,6 +1,8 @@
 # Phase 2 — ACT Smoke Test (single camera)
 
-Does the full imitation-learning pipeline work end to end on BT-101 (record → inspect → train → roll out), and what breaks first? This run uses a single fixed camera on purpose. The goal is to find pipeline problems that have nothing to do with camera count before the wrist camera arrives. Getting a good success rate is not the goal here.
+Does the full imitation-learning pipeline work end to end on SO-101 (record → inspect → train → roll out), and what breaks first? This run uses a single fixed camera on purpose. The goal is to find pipeline problems that have nothing to do with camera count before the wrist camera arrives. Getting a good success rate is not the goal here.
+
+Closed 2026-12-18. The hypotheses below were not tested.
 
 ## Camera setup
 

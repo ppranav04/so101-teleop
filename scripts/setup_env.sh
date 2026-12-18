@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Reproducible LeRobot environment for BT-101 (Phase 2+).
+# Reproducible LeRobot environment for so101-teleop.
 #
 # Builds the `lerobot` conda env exactly as validated on 2026-10-03:
 #   Python 3.12, ffmpeg (conda-forge), torch 2.11 + CUDA 13.0 (Blackwell sm_120),

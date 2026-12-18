@@ -1,35 +1,30 @@
-# BT-101
+# so101-teleop
 
-A voice-commanded physical AI robot built on the SO-101 platform - moving from teleoperation, through imitation learning, to autonomous manipulation, capped by a voice-responsive expressive assistant.
+From-scratch teleoperation of the SO-101 robot arm: Xbox joystick and leader-follower control, built directly on the servo SDK.
 
-BT nods to BT-7274 (Titanfall 2): the tight-loop trust between a pilot and a machine acting as an extension of intent.
+I first validated the hardware with LeRobot's built-in examples, then reimplemented both teleop modes from the ground up (servo register reads and writes, position mapping, control loop) to understand the control loop rather than treat the library as a black box.
 
-101 is double meaning: the SO-101 arm hardware, and an honest marker that this is a foundational, first-principles pass at the discipline.
-
-This project is deliberately built **from scratch** where it matters: leader-follower and joystick teleop were first validated using LeRobot's own built-in examples, then reimplemented from the ground up (raw serial protocol, servo register maps, control loop) to build real understanding of the control loop rather than treating the library as a black box.
-
-## Project Arc
-
-- [x] **Phase 1 - Teleoperation**
-  - [x] Joystick teleop (Xbox controller -> Feetech servos), from scratch
-  - [x] Leader-follower teleop, from scratch 
-- [ ] **Phase 2 - Imitation Learning** - record demonstrations, train ACT and Diffusion Policy models
-- [ ] **Phase 3 - Autonomous Manipulation** - validate trained policies on real pick-and-place tasks
-- [ ] **Phase 4 - Expressive Embodied Assistant** *(capstone)* - voice-responsive companion: listens via STT, generates expressive motion while talking
+**Status:** complete. Both modes are validated on hardware.
 
 ## Demo
 
-**Joystick teleop:** Xbox controller driving the SO-101 follower arm in real time:
+**Joystick teleop:** an Xbox controller drives the SO-101 follower arm in real time.
 
 ![Joystick teleop demo](docs/media/joystick/Joystick_Servo.gif)
 
-**Leader-Follower teleop**: The leader arm is used to teleoperate the follower arm in real time:
+**Leader-follower teleop:** the follower arm mirrors a hand-guided leader arm in real time.
 
-![Leader-Follower teleop demo](docs/media/leader-follower/leader-follower.gif)
+![Leader-follower teleop demo](docs/media/leader-follower/leader-follower.gif)
+
+## How It Works
+
+- **Joystick:** controller input is read through pygame and turned into per-joint servo commands. Joints that aren't being driven hold their position.
+- **Leader-follower:** the leader's torque is off so it can be posed by hand, while the follower's torque is on so it can track. The arms are calibrated independently, so each joint position is min-max normalized from the leader's range to the follower's.
+- **Safety:** joint limits come from each arm's calibration. In leader-follower mode, out-of-range goals are skipped, and the spacebar homes the arm before shutting down.
 
 ## Results
 
-**Teleop loop rate:** measured with `measure_hz.py` ([joystick](teleop/joystick/analysis/measure_hz.py), [leader-follower](teleop/leader-follower/analysis/measure_hz.py)) over 30 s runs on a 1 Mbps servo bus.
+Loop rate was measured over 30 s runs on a 1 Mbps servo bus, using `measure_hz.py` ([joystick](teleop/joystick/analysis/measure_hz.py), [leader-follower](teleop/leader-follower/analysis/measure_hz.py)).
 
 | Teleop | Condition | Rate | Median cycle |
 |---|---|---|---|
@@ -39,32 +34,64 @@ This project is deliberately built **from scratch** where it matters: leader-fol
 | Leader-follower | Leader at rest | 144 Hz | 6.93 ms |
 | Leader-follower | Normal teleop | 145 Hz | 6.90 ms |
 
-Both loops are entirely bus-bound: ~99.5% of each cycle is serial round trips at ~0.3 ms each, so the rate is set by how many calls a cycle makes (joystick 6–12, leader-follower 24). The timing is very consistent (p99 within 15% of median). Full analysis: [docs/phase_logs/phase1_teleop_loop_rate.md](docs/phase_logs/phase1_teleop_loop_rate.md)
+Both loops are bus-bound: about 99.5% of each cycle is spent on serial round trips of roughly 0.3 ms each. The rate is therefore set by the number of calls per cycle (6–12 for joystick, 24 for leader-follower). Timing is consistent, with p99 within 15% of the median.
+
+Full analysis: [Teleop loop rate](docs/phase_logs/phase1_teleop_loop_rate.md)
+
+## Getting Started
+
+Requires Linux, a calibrated SO-101 arm pair, and an Xbox controller for joystick mode.
+
+```bash
+git clone https://github.com/ppranav04/so101-teleop.git
+cd so101-teleop
+pip install ftservo-python-sdk pygame pyserial
+```
+
+> Use a separate Python environment from LeRobot for these packages.
+
+| Mode | Run from the repo root | Stop |
+|---|---|---|
+| Joystick | `python teleop/joystick/joystick_teleop.py` | START button |
+| Leader-follower | `python teleop/leader-follower/leader_follower_teleop.py` | Spacebar |
+
+**Before running:** serial ports and joint limits are hardcoded for my arms. Replace them with your own ports and calibration values, or the arm may be driven past its safe range. See the [teleop README](teleop/teleop_README.md) for details.
+
+## Exploratory: Imitation Learning
+
+I also used LeRobot to run one imitation-learning experiment end to end: recording 15 demonstrations with a single camera, training an ACT policy for 20k steps, and running it on the arm. The task was to pick up a paper ball and drop it in a box.
+
+**The policy failed the task.** It learned the overall sequence but not the precision: it stopped short of the ball, closed on nothing, and moved to the box anyway. I have not tested the possible causes, which include single-camera depth ambiguity, too few demonstrations, and no examples of recovering from a missed grasp.
+
+Full write-up: [ACT smoke test](docs/phase_logs/phase2_act_smoketest.md)
 
 ## Hardware
 
-- **Manipulator:** SO-101 leader-follower arm pair: open-source design by [TheRobotStudio](https://github.com/TheRobotStudio/SO-ARM100), in collaboration with Hugging Face.
-- **Servos:** Feetech STS3215 serial bus servos, driven over USB (CDC-ACM serial) via two Feetech/Waveshare driver boards.
+- **Arms:** SO-101 leader-follower pair, an open-source design by [TheRobotStudio](https://github.com/TheRobotStudio/SO-ARM100) in collaboration with Hugging Face
+- **Servos:** Feetech STS3215 serial bus servos, with two Feetech/Waveshare USB driver boards
+- **Controller:** Xbox controller
 
 ## Repository Structure
 
 ```
-BT-101/
+so101-teleop/
 ├── teleop/
-│   ├── joystick/          - Xbox controller → servo teleop (from scratch, hardware-validated)
-│   └── leader-follower/   - leader-follower teleop (from scratch, hardware-validated)
+│   ├── joystick/          - Xbox controller teleop, from scratch
+│   ├── leader-follower/   - leader-follower teleop, from scratch
+│   └── lerobot-teleop/    - LeRobot API and camera tests
+├── hardware/calibration/  - calibration snapshots for both arms
+├── scripts/               - LeRobot environment setup
 └── docs/
-    ├── media/             - demo gifs, plots, and photos of the physical rig
-    └── phase_logs/        - per-milestone write-ups and result analysis
+    ├── media/             - demo gifs and plots
+    └── phase_logs/        - write-ups and analysis
 ```
-
 
 ## Acknowledgments
 
-- [TheRobotStudio](https://github.com/TheRobotStudio/SO-ARM100) - SO-101 / SO-ARM100 hardware design (Apache 2.0)
-- [Hugging Face LeRobot](https://github.com/huggingface/lerobot) - robot learning framework (Apache 2.0), used to validate hardware before from-scratch reimplementation
-- 3D-printed parts sourced from TheRobotStudio's SO-ARM100 repo and/or community remixes - check individual file licenses (some are CC-BY-SA and require attribution)
+- [TheRobotStudio](https://github.com/TheRobotStudio/SO-ARM100): SO-101 / SO-ARM100 hardware design (Apache 2.0)
+- [Hugging Face LeRobot](https://github.com/huggingface/lerobot): robot learning framework (Apache 2.0), used for hardware validation and the imitation-learning experiment
+- 3D-printed parts come from TheRobotStudio's SO-ARM100 repo and/or community remixes. Check individual file licenses, as some are CC-BY-SA and require attribution.
 
 ## License
 
-MIT — see [LICENSE](LICENSE)
+MIT. See [LICENSE](LICENSE).
