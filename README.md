@@ -20,7 +20,7 @@ I first validated the hardware with LeRobot's built-in examples, then reimplemen
 
 - **Joystick:** controller input is read through pygame and turned into per-joint servo commands. Joints that aren't being driven hold their position.
 - **Leader-follower:** the leader's torque is off so it can be posed by hand, while the follower's torque is on so it can track. The arms are calibrated independently, so each joint position is min-max normalized from the leader's range to the follower's.
-- **Safety:** joint limits come from each arm's calibration. In leader-follower mode, out-of-range goals are skipped, and the spacebar homes the arm before shutting down.
+- **Safety:** each joint has hardcoded position limits. In leader-follower mode, out-of-range goals are skipped, and the spacebar homes the arm before shutting down.
 
 ## Results
 
